@@ -14,6 +14,10 @@ import numpy as np
 
 SAMPLE_RATE = 16000
 
+# Роли участников. Метка ставится по источнику звука: звук встречи — клиент,
+# микрофон — вы сами.
+SPEAKERS = {"me": "Я", "client": "Клиент"}
+
 
 def pulse_available() -> bool:
     return bool(shutil.which("parec") and shutil.which("pactl"))
@@ -78,6 +82,11 @@ class AudioSource(abc.ABC):
 
     kind = "base"
     label = "источник"
+    speaker = "client"
+
+    @property
+    def speaker_label(self) -> str:
+        return SPEAKERS.get(self.speaker, self.speaker)
 
     @abc.abstractmethod
     def frames(self, frame_ms: int = 30) -> Iterator[np.ndarray]:
@@ -90,10 +99,11 @@ class AudioSource(abc.ABC):
 class PulseSource(AudioSource):
     """Поток с любого источника PulseAudio: monitor (звук встречи) или микрофон."""
 
-    def __init__(self, device: str, label: str = ""):
+    def __init__(self, device: str, label: str = "", speaker: str | None = None):
         self.device = device
         self.label = label or device
         self.kind = "monitor" if device.endswith(".monitor") else "mic"
+        self.speaker = speaker or ("client" if self.kind == "monitor" else "me")
         self._proc: subprocess.Popen | None = None
 
     def frames(self, frame_ms: int = 30) -> Iterator[np.ndarray]:
@@ -125,10 +135,11 @@ class PulseSource(AudioSource):
 class WavSource(AudioSource):
     """Проигрывает wav в реальном времени — для демо и тестов без звуковой карты."""
 
-    def __init__(self, path: Path | str, realtime: bool = True):
+    def __init__(self, path: Path | str, realtime: bool = True, speaker: str = "client"):
         self.path = Path(path)
         self.realtime = realtime
         self.kind = "demo"
+        self.speaker = speaker
         self.label = f"демо: {self.path.name}"
 
     def frames(self, frame_ms: int = 30) -> Iterator[np.ndarray]:
@@ -149,11 +160,16 @@ class WavSource(AudioSource):
                 time.sleep(frame_ms / 1000)
 
 
+def source_label(source: AudioSource) -> str:
+    """Подпись источника для статуса: у демо — файл, у живых источников — роль."""
+    return source.label if source.kind == "demo" else source.speaker_label
+
+
 def make_source(kind: str, arg: str | None, demo_path: Path) -> AudioSource:
     if kind == "demo":
         return WavSource(demo_path)
     if kind == "mic":
-        return PulseSource(arg or "@DEFAULT_SOURCE@")
+        return PulseSource(arg or "@DEFAULT_SOURCE@", speaker="client")
     if kind == "monitor":
         device = arg or default_monitor()
         if not device:
@@ -161,11 +177,30 @@ def make_source(kind: str, arg: str | None, demo_path: Path) -> AudioSource:
                 "Не найден monitor-источник. Проверьте `pactl list short sources` "
                 "или укажите устройство явно."
             )
-        return PulseSource(device)
+        return PulseSource(device, speaker="client")
     raise ValueError(f"неизвестный источник: {kind}")
 
 
+def make_sources(kind: str, arg: str | None, demo_path: Path) -> list[AudioSource]:
+    """Набор источников для режима. «both» — звонок: встреча (клиент) + микрофон (я)."""
+    if kind != "both":
+        return [make_source(kind, arg, demo_path)]
+    monitor = default_monitor()
+    if not monitor:
+        raise RuntimeError(
+            "Не найден monitor-источник для звука встречи. Проверьте "
+            "`pactl list short sources` или выберите «Микрофон»."
+        )
+    sources: list[AudioSource] = [PulseSource(monitor, speaker="client")]
+    mic = arg
+    if not mic:
+        mic = next((s["name"] for s in list_sources() if not s["is_monitor"]), None)
+    if mic:
+        sources.append(PulseSource(mic, speaker="me"))
+    return sources
+
+
 __all__ = [
-    "AudioSource", "PulseSource", "WavSource", "make_source",
+    "AudioSource", "PulseSource", "WavSource", "make_source", "make_sources", "SPEAKERS",
     "list_sources", "default_monitor", "pulse_available", "resample", "SAMPLE_RATE",
 ]

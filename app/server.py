@@ -84,11 +84,18 @@ class AppState:
             if self.session.running:
                 raise HTTPException(409, "сессия уже запущена")
             try:
-                src = audio.make_source(source, device, demo)  # type: ignore[arg-type]
+                srcs = audio.make_sources(source, device, demo)  # type: ignore[arg-type]
             except RuntimeError as exc:
                 raise HTTPException(400, str(exc)) from exc
-            self.session.start(src)
-        return {"ok": True, "source": src.label}
+            self.session.start(srcs)
+        return {
+            "ok": True,
+            "source": " + ".join(audio.source_label(s) for s in srcs),
+            "sources": [
+                {"label": s.label, "speaker": s.speaker, "speaker_label": s.speaker_label}
+                for s in srcs
+            ],
+        }
 
     def stop(self) -> dict:
         with self._lock:
@@ -102,7 +109,7 @@ app.state.coach = state
 
 
 class StartRequest(BaseModel):
-    source: str = "monitor"
+    source: str = "both"
     device: str | None = None
 
 

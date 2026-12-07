@@ -17,7 +17,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Meeting Coach — подсказки по базе знаний во время встречи")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--source", choices=["monitor", "mic", "demo"], default=None)
+    parser.add_argument("--source", choices=["both", "monitor", "mic", "demo"], default=None,
+                        help="both — встреча и микрофон (по умолчанию), monitor — звук встречи, "
+                             "mic — микрофон рядом, demo — демо-запись")
     parser.add_argument("--device", default=None, help="имя источника PulseAudio")
     parser.add_argument("--cli", action="store_true", help="вывод в терминал без веб-интерфейса")
     parser.add_argument("--open", action="store_true", help="открыть интерфейс в браузере")
@@ -60,7 +62,7 @@ def run_cli(args) -> int:
     def on_event(event: dict) -> None:
         kind = event.get("type")
         if kind == "utterance":
-            print(f"  · {event['text']}")
+            print(f"  · {event.get('speaker_label', 'Клиент')}: {event['text']}")
         elif kind == "partial":
             pass
         elif kind == "hint":
@@ -76,7 +78,7 @@ def run_cli(args) -> int:
     state.session.on_event = on_event
 
     try:
-        state.start(args.source or "monitor", args.device)
+        state.start(args.source or "both", args.device)
     except Exception as exc:  # noqa: BLE001
         print(f"не удалось запустить: {exc}", file=sys.stderr)
         return 1
