@@ -1,0 +1,15 @@
+{
+  "name": "meeting-coach",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ассистент менеджера по продажам на звонке",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "start": "vite",
+    "backend": "python3 run.py --host 0.0.0.0 --port 8765"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}

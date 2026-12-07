@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Meeting Coach
+Name[ru]=Meeting Coach — подсказки на звонке
+GenericName=Sales Call Assistant
+GenericName[ru]=Ассистент на звонке
+Comment=Подсказки из базы знаний во время созвона
+Comment[ru]=Подсказки из базы знаний во время созвона
+Exec=meeting-coach --open
+Icon=meeting-coach
+Terminal=true
+Categories=Office;Network;AudioVideo;
+Keywords=sales;call;meeting;продажи;звонок;встреча;
+StartupNotify=true
